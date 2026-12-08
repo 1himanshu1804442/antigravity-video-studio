@@ -1,0 +1,6 @@
+faster-whisper
+numpy
+Pillow
+google-api-python-client
+yt-dlp
+edge-tts

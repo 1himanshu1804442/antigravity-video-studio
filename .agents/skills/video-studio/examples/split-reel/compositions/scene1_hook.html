@@ -1,0 +1,214 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #0e1015;
+      font-family: "Inter", sans-serif;
+    }
+    /* 50/50 split background halves */
+    .top-half {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1080px;
+      height: 960px;
+      background: radial-gradient(circle at 50% 35%, #1d2230 0%, #0d0f14 85%);
+      overflow: hidden;
+    }
+    .grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+    .bottom-half {
+      position: absolute;
+      top: 960px;
+      left: 0;
+      width: 1080px;
+      height: 960px;
+      background: linear-gradient(160deg, #16213e 0%, #0f172a 60%, #111827 100%);
+      border-top: 3px solid rgba(242, 194, 0, 0.45);
+      overflow: hidden;
+    }
+    /* Top visual card inside safe zone (x: 130..770, y: 310..790) */
+    .hook-card {
+      position: absolute;
+      left: 130px;
+      top: 320px;
+      width: 660px;
+      padding: 36px 38px;
+      background: rgba(17, 19, 24, 0.92);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 26px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    .eyebrow {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #f2c200;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .headline {
+      font-family: "Montserrat", sans-serif;
+      font-size: 60px;
+      font-weight: 900;
+      line-height: 1.08;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+    }
+    .headline .gold {
+      color: #f2c200;
+    }
+    .sub-pill {
+      display: inline-block;
+      margin-top: 22px;
+      padding: 12px 24px;
+      border-radius: 999px;
+      background: #232734;
+      color: #e5e7eb;
+      font-size: 28px;
+      font-weight: 600;
+      border: 1px solid rgba(242, 194, 0, 0.4);
+    }
+    /* Bottom talking-head slot preview inside safe zone (y: 1020..1220) */
+    .speaker-slot {
+      position: absolute;
+      left: 130px;
+      top: 1030px;
+      width: 630px;
+      padding: 26px 30px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+    .avatar-dot {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f2c200, #f59e0b);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Montserrat", sans-serif;
+      font-weight: 900;
+      font-size: 32px;
+      color: #111318;
+      flex-shrink: 0;
+    }
+    .speaker-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+    .speaker-label {
+      color: #e5e7eb;
+      font-size: 28px;
+      font-weight: 700;
+    }
+    .wave-bars {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 36px;
+    }
+    .wave-bar {
+      width: 10px;
+      height: 28px;
+      border-radius: 6px;
+      background: #f2c200;
+      transform-origin: center;
+    }
+    /* Seam pill caption at 50% split (y: 922) */
+    .caption-wrap {
+      position: absolute;
+      left: 130px;
+      top: 916px;
+      width: 630px;
+      display: flex;
+      justify-content: flex-start;
+      z-index: 20;
+    }
+    .caption-pill {
+      background: #ffffff;
+      color: #111318;
+      font-family: "Montserrat", sans-serif;
+      font-size: 40px;
+      font-weight: 800;
+      padding: 16px 34px;
+      border-radius: 999px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene1_hook" data-width="1080" data-height="1920">
+    <div class="top-half">
+      <div class="grid-bg"></div>
+    </div>
+    <div class="bottom-half"></div>
+
+    <div id="s1-hook-card" class="hook-card clip" data-start="0" data-duration="3.5">
+      <div id="s1-hook-inner">
+        <div class="eyebrow">50/50 SPLIT DEMO</div>
+        <div class="headline">WHY <span class="gold">CODE</span><br />EDITS WIN</div>
+        <div id="s1-sub" class="sub-pill">HyperFrames + FFmpeg</div>
+      </div>
+    </div>
+
+    <div id="s1-speaker" class="speaker-slot clip" data-start="0" data-duration="3.5">
+      <div class="avatar-dot">A</div>
+      <div class="speaker-meta">
+        <div class="speaker-label">Talking-Head Zone</div>
+        <div class="wave-bars">
+          <div class="wave-bar" id="wb1"></div>
+          <div class="wave-bar" id="wb2"></div>
+          <div class="wave-bar" id="wb3"></div>
+          <div class="wave-bar" id="wb4"></div>
+          <div class="wave-bar" id="wb5"></div>
+          <div class="wave-bar" id="wb6"></div>
+          <div class="wave-bar" id="wb7"></div>
+          <div class="wave-bar" id="wb8"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="s1-cap-1" class="caption-wrap clip" data-start="0" data-duration="1.7">
+      <div id="s1-cap-1-pill" class="caption-pill">Stop dragging clips</div>
+    </div>
+    <div id="s1-cap-2" class="caption-wrap clip" data-start="1.7" data-duration="1.8">
+      <div id="s1-cap-2-pill" class="caption-pill">by hand.</div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s1-hook-inner", { scale: 0.96 }, { scale: 1, duration: 0.35, ease: "power3.out" }, 0);
+    tl.fromTo("#s1-sub", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 0.4);
+
+    // Animated waveform bars driven cleanly along timeline
+    ["#wb1", "#wb2", "#wb3", "#wb4", "#wb5", "#wb6", "#wb7", "#wb8"].forEach((sel, i) => {
+      tl.fromTo(
+        sel,
+        { scaleY: 0.35 + (i % 3) * 0.2 },
+        { scaleY: 1.0, duration: 0.35, repeat: 8, yoyo: true, ease: "sine.inOut" },
+        i * 0.06
+      );
+    });
+
+    tl.fromTo("#s1-cap-1-pill", { scale: 0.94 }, { scale: 1, duration: 0.18, ease: "back.out(1.7)" }, 0);
+    tl.fromTo("#s1-cap-2-pill", { opacity: 0, y: 12, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.2, ease: "back.out(1.7)" }, 1.7);
+
+    window.__timelines["scene1_hook"] = tl;
+  </script>
+</template>

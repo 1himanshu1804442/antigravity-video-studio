@@ -1,0 +1,21 @@
+# Environments & Secrets
+tools/.env
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+
+# Downloaded reference media & caches
+research/*
+!research/.gitkeep
+!research/README.md
+
+# Local working video projects, renders, and caches (starter templates live in .agents/skills/video-studio/examples/)
+videos/*
+!videos/.gitkeep
+.hyperframes/
+
+# OS & Temp
+.DS_Store
+Thumbs.db
+*.tmp

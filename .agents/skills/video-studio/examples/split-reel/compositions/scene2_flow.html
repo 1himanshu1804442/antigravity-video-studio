@@ -1,0 +1,152 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #0b0d12;
+      font-family: "Inter", sans-serif;
+    }
+    .badge {
+      position: absolute;
+      left: 130px;
+      top: 310px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #f2c200;
+    }
+    .cards-col {
+      position: absolute;
+      left: 130px;
+      top: 380px;
+      width: 660px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+    .step-card {
+      background: #ffffff;
+      color: #111318;
+      border-radius: 26px;
+      padding: 28px 34px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+    }
+    .step-num {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      background: #f2c200;
+      color: #111318;
+      font-family: "Montserrat", sans-serif;
+      font-size: 32px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-title {
+      font-family: "Montserrat", sans-serif;
+      font-size: 38px;
+      font-weight: 800;
+      color: #111318;
+    }
+    .step-sub {
+      font-size: 28px;
+      font-weight: 500;
+      color: #4b5563;
+      margin-top: 4px;
+    }
+    .connector {
+      position: absolute;
+      left: 186px;
+      top: 470px;
+      width: 6px;
+      height: 360px;
+      background: #f2c200;
+      transform-origin: top center;
+      z-index: 0;
+    }
+    .caption-wrap {
+      position: absolute;
+      left: 130px;
+      top: 1020px;
+      width: 630px;
+      display: flex;
+      justify-content: flex-start;
+    }
+    .caption-pill {
+      background: #ffffff;
+      color: #111318;
+      font-family: "Montserrat", sans-serif;
+      font-size: 40px;
+      font-weight: 800;
+      padding: 16px 34px;
+      border-radius: 999px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene2_flow" data-width="1080" data-height="1920">
+    <div id="s2-badge" class="badge clip" data-start="0" data-duration="4">FULL-SCREEN INTERRUPT · WORKFLOW</div>
+
+    <div id="s2-line" class="connector clip" data-start="0.4" data-duration="3.6" data-layout-allow-overlap="true"></div>
+
+    <div class="cards-col">
+      <div id="s2-c1" class="clip" data-start="0" data-duration="4">
+        <div id="s2-c1-box" class="step-card">
+          <div class="step-num">01</div>
+          <div>
+            <div class="step-title">Drop Voice</div>
+            <div class="step-sub">Whisper word timing</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="s2-c2" class="clip" data-start="0.6" data-duration="3.4">
+        <div id="s2-c2-box" class="step-card">
+          <div class="step-num">02</div>
+          <div>
+            <div class="step-title">Code Motion</div>
+            <div class="step-sub">GSAP + HTML graphics</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="s2-c3" class="clip" data-start="1.5" data-duration="2.5">
+        <div id="s2-c3-box" class="step-card">
+          <div class="step-num">03</div>
+          <div>
+            <div class="step-title">Render MP4</div>
+            <div class="step-sub">Frame-exact export</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="s2-cap-1" class="caption-wrap clip" data-start="0" data-duration="1.9">
+      <div id="s2-cap-1-pill" class="caption-pill">Drop your voice,</div>
+    </div>
+    <div id="s2-cap-2" class="caption-wrap clip" data-start="1.9" data-duration="2.1">
+      <div id="s2-cap-2-pill" class="caption-pill">render in seconds.</div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s2-c1-box", { opacity: 0, x: -36 }, { opacity: 1, x: 0, duration: 0.3, ease: "power3.out" }, 0);
+    tl.fromTo("#s2-line", { scaleY: 0 }, { scaleY: 1, duration: 1.4, ease: "power2.out" }, 0.4);
+    tl.fromTo("#s2-c2-box", { opacity: 0, x: -36 }, { opacity: 1, x: 0, duration: 0.3, ease: "power3.out" }, 0.6);
+    tl.fromTo("#s2-c3-box", { opacity: 0, x: -36 }, { opacity: 1, x: 0, duration: 0.3, ease: "power3.out" }, 1.5);
+
+    tl.fromTo("#s2-cap-1-pill", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.2, ease: "back.out(1.6)" }, 0);
+    tl.fromTo("#s2-cap-2-pill", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.2, ease: "back.out(1.6)" }, 1.9);
+
+    window.__timelines["scene2_flow"] = tl;
+  </script>
+</template>

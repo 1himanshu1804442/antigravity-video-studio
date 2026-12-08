@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #ffd6e7;
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+      }
+      #stage3d {
+        position: absolute;
+        inset: 0;
+        width: 1080px;
+        height: 1920px;
+        display: block;
+        z-index: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="16"
+      data-width="1080"
+      data-height="1920"
+    >
+      <canvas id="stage3d" width="1080" height="1920" data-layout-allow-overflow="true"></canvas>
+
+      <div
+        id="captions"
+        data-composition-id="captions"
+        data-composition-src="compositions/captions.html"
+        data-start="0"
+        data-duration="16"
+        data-track-index="0"
+        data-track-kind="captions"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 10;"
+      ></div>
+
+      <!-- Voiceover -->
+      <audio
+        id="voice"
+        class="clip"
+        src="assets/voice.mp3"
+        data-start="0"
+        data-duration="15.96"
+        data-track-index="1"
+        data-volume="1.0"
+      ></audio>
+
+      <!-- Bouncy synth beat -->
+      <audio
+        id="beat"
+        class="clip"
+        src="assets/beat.wav"
+        data-start="0"
+        data-duration="16"
+        data-track-index="2"
+        data-volume="0.22"
+        data-fade-in="0.15"
+        data-fade-out="0.4"
+      ></audio>
+
+      <!-- Synced sneeze boings & scene cut SFX -->
+      <audio id="sfx_boing_0" class="clip" src="assets/sfx_boing.wav" data-start="0.88" data-duration="0.28" data-track-index="3" data-volume="0.65"></audio>
+      <audio id="sfx_whoosh_1" class="clip" src="assets/sfx_whoosh.wav" data-start="2.65" data-duration="0.25" data-track-index="3" data-volume="0.55"></audio>
+      <audio id="sfx_whoosh_2" class="clip" src="assets/sfx_whoosh.wav" data-start="4.50" data-duration="0.25" data-track-index="3" data-volume="0.55"></audio>
+      <audio id="sfx_pop_spice" class="clip" src="assets/sfx_pop.wav" data-start="6.00" data-duration="0.12" data-track-index="3" data-volume="0.60"></audio>
+      <audio id="sfx_boing_1" class="clip" src="assets/sfx_boing.wav" data-start="7.80" data-duration="0.28" data-track-index="3" data-volume="0.72"></audio>
+      <audio id="sfx_boing_2" class="clip" src="assets/sfx_boing.wav" data-start="8.30" data-duration="0.28" data-track-index="3" data-volume="0.75"></audio>
+      <audio id="sfx_boing_3" class="clip" src="assets/sfx_boing.wav" data-start="8.82" data-duration="0.28" data-track-index="3" data-volume="0.78"></audio>
+      <audio id="sfx_whoosh_3" class="clip" src="assets/sfx_whoosh.wav" data-start="9.34" data-duration="0.25" data-track-index="3" data-volume="0.55"></audio>
+      <audio id="sfx_whoosh_4" class="clip" src="assets/sfx_whoosh.wav" data-start="11.65" data-duration="0.25" data-track-index="3" data-volume="0.55"></audio>
+      <audio id="sfx_pop_wipe" class="clip" src="assets/sfx_pop.wav" data-start="12.15" data-duration="0.12" data-track-index="3" data-volume="0.55"></audio>
+      <audio id="sfx_whoosh_5" class="clip" src="assets/sfx_whoosh.wav" data-start="13.75" data-duration="0.25" data-track-index="3" data-volume="0.50"></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+
+    <script type="module">
+      import * as THREE from "./lib/three.module.min.js";
+      import { RoundedBoxGeometry } from "./lib/RoundedBoxGeometry.js";
+
+      function mulberry32(a) {
+        return function () {
+          let t = (a += 0x6d2b79f5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      const rand = mulberry32(20261208);
+
+      const canvas = document.getElementById("stage3d");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(1080, 1920, false);
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+
+      const scene = new THREE.Scene();
+
+      // Pastel sky texture background
+      const skyCanvas = document.createElement("canvas");
+      skyCanvas.width = 64;
+      skyCanvas.height = 512;
+      const sctx = skyCanvas.getContext("2d");
+      const grad = sctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0.0, "#a5d8ff");
+      grad.addColorStop(0.55, "#fbcfe8");
+      grad.addColorStop(1.0, "#fef3c7");
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 64, 512);
+      const skyTex = new THREE.CanvasTexture(skyCanvas);
+      skyTex.colorSpace = THREE.SRGBColorSpace;
+      scene.background = skyTex;
+      scene.fog = new THREE.Fog("#fce7f3", 28, 72);
+
+      const camera = new THREE.PerspectiveCamera(42, 1080 / 1920, 0.1, 150);
+
+      // Lighting: warm sun key + cool hemisphere fill
+      const hemi = new THREE.HemisphereLight("#fff1f2", "#93c5fd", 1.15);
+      scene.add(hemi);
+
+      const sun = new THREE.DirectionalLight("#fffbeb", 2.1);
+      sun.position.set(14, 24, 16);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.camera.near = 2;
+      sun.shadow.camera.far = 70;
+      sun.shadow.camera.left = -22;
+      sun.shadow.camera.right = 22;
+      sun.shadow.camera.top = 28;
+      sun.shadow.camera.bottom = -12;
+      sun.shadow.bias = -0.0005;
+      scene.add(sun);
+
+      const rim = new THREE.DirectionalLight("#bae6fd", 0.75);
+      rim.position.set(-14, 10, -12);
+      scene.add(rim);
+
+      function rbox(w, h, d, r = 0.08, seg = 3) {
+        return new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w * 0.4, h * 0.4, d * 0.4));
+      }
+
+      function mat(color, roughness = 0.55) {
+        return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.04 });
+      }
+
+      // Ground, street, sidewalks
+      const grass = new THREE.Mesh(new THREE.BoxGeometry(110, 1, 110), mat("#bbf7d0", 0.85));
+      grass.position.set(0, -0.5, 0);
+      grass.receiveShadow = true;
+      scene.add(grass);
+
+      const road = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.06, 90), mat("#334155", 0.75));
+      road.position.set(0, 0.03, 0);
+      road.receiveShadow = true;
+      scene.add(road);
+
+      const sidewalkL = new THREE.Mesh(rbox(2.6, 0.16, 90, 0.05), mat("#e2e8f0", 0.7));
+      sidewalkL.position.set(-3.7, 0.08, 0);
+      sidewalkL.receiveShadow = true;
+      scene.add(sidewalkL);
+
+      const sidewalkR = new THREE.Mesh(rbox(2.6, 0.16, 90, 0.05), mat("#e2e8f0", 0.7));
+      sidewalkR.position.set(3.7, 0.08, 0);
+      sidewalkR.receiveShadow = true;
+      scene.add(sidewalkR);
+
+      for (let z = -34; z <= 34; z += 3.5) {
+        const dash = new THREE.Mesh(rbox(0.24, 0.07, 1.6, 0.02), mat("#f8fafc", 0.6));
+        dash.position.set(0, 0.04, z);
+        dash.receiveShadow = true;
+        scene.add(dash);
+      }
+
+      // Pastel low-poly town houses
+      function addHouse(x, z, wallCol, roofCol, w = 4.2, h = 3.8, d = 4.2, rotY = 0) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(rbox(w, h, d, 0.14), mat(wallCol, 0.65));
+        body.position.y = h / 2;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        g.add(body);
+
+        const roof = new THREE.Mesh(rbox(w + 0.5, 0.7, d + 0.5, 0.16), mat(roofCol, 0.6));
+        roof.position.y = h + 0.35;
+        roof.castShadow = true;
+        g.add(roof);
+
+        const roofCap = new THREE.Mesh(rbox(w * 0.68, 0.75, d * 0.68, 0.16), mat(roofCol, 0.6));
+        roofCap.position.y = h + 0.95;
+        roofCap.castShadow = true;
+        g.add(roofCap);
+
+        const faceDir = x < 0 ? 1 : -1;
+        const winGeo = rbox(0.12, 0.85, 0.85, 0.04);
+        const winMat = mat("#fef9c3", 0.3);
+        const frameMat = mat("#ffffff", 0.5);
+        for (const wz of [-1.0, 1.0]) {
+          const frame = new THREE.Mesh(rbox(0.1, 1.02, 1.02, 0.04), frameMat);
+          frame.position.set(faceDir * (w / 2 + 0.01), h * 0.62, wz);
+          g.add(frame);
+          const win = new THREE.Mesh(winGeo, winMat);
+          win.position.set(faceDir * (w / 2 + 0.03), h * 0.62, wz);
+          g.add(win);
+        }
+
+        const door = new THREE.Mesh(rbox(0.14, 1.45, 0.9, 0.05), mat("#7c2d12", 0.7));
+        door.position.set(faceDir * (w / 2 + 0.02), 0.72, 0);
+        g.add(door);
+
+        g.position.set(x, 0, z);
+        g.rotation.y = rotY;
+        scene.add(g);
+      }
+
+      const houseDefs = [
+        [-6.6, -15, "#fed7aa", "#fb7185", 3.8, 4.2, 4.0],
+        [-6.6, -9, "#a7f3d0", "#34d399", 3.8, 3.6, 3.8],
+        [-6.6, -3, "#ddd6fe", "#a78bfa", 3.8, 4.4, 3.8],
+        [-6.6, 3.5, "#fef08a", "#f59e0b", 3.8, 3.8, 3.8],
+        [6.6, -14, "#bae6fd", "#38bdf8", 3.8, 4.0, 4.0],
+        [6.6, -8, "#fecaca", "#f87171", 3.8, 4.6, 3.8],
+        [6.6, -2, "#fde68a", "#fb923c", 3.8, 3.7, 3.8],
+        [6.6, 4.5, "#c7d2fe", "#818cf8", 3.8, 4.1, 3.8],
+        [-1.8, -22, "#fbcfe8", "#f472b6", 4.2, 4.8, 4.2],
+        [2.8, -23, "#a7f3d0", "#10b981", 4.2, 4.2, 4.2],
+      ];
+      for (const h of houseDefs) addHouse(...h);
+
+      // Blocky trees along sidewalk
+      function addTree(x, z) {
+        const g = new THREE.Group();
+        const trunk = new THREE.Mesh(rbox(0.42, 1.4, 0.42, 0.08), mat("#92400e", 0.8));
+        trunk.position.y = 0.7;
+        trunk.castShadow = true;
+        g.add(trunk);
+        const leaf1 = new THREE.Mesh(rbox(1.6, 1.5, 1.6, 0.35), mat("#4ade80", 0.7));
+        leaf1.position.y = 2.0;
+        leaf1.castShadow = true;
+        g.add(leaf1);
+        const leaf2 = new THREE.Mesh(rbox(1.1, 1.0, 1.1, 0.3), mat("#86efac", 0.7));
+        leaf2.position.y = 2.9;
+        leaf2.castShadow = true;
+        g.add(leaf2);
+        g.position.set(x, 0, z);
+        scene.add(g);
+      }
+      for (const [tx, tz] of [[-4.1, -12], [-4.1, -6], [-4.1, 0.5], [4.1, -11], [4.1, -5], [4.1, 1.2]]) {
+        addTree(tx, tz);
+      }
+
+      // Iconic Pastel Water Tower (height ~ 10.8 units)
+      const waterTower = new THREE.Group();
+      for (const [lx, lz] of [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]]) {
+        const leg = new THREE.Mesh(rbox(0.28, 7.2, 0.28, 0.06), mat("#cbd5e1", 0.5));
+        leg.position.set(lx, 3.6, lz);
+        leg.castShadow = true;
+        waterTower.add(leg);
+      }
+      const deck = new THREE.Mesh(rbox(2.7, 0.35, 2.7, 0.08), mat("#94a3b8", 0.5));
+      deck.position.y = 7.2;
+      deck.castShadow = true;
+      waterTower.add(deck);
+
+      const tank = new THREE.Mesh(rbox(2.3, 2.6, 2.3, 0.35), mat("#f8fafc", 0.45));
+      tank.position.y = 8.65;
+      tank.castShadow = true;
+      waterTower.add(tank);
+
+      const stripe = new THREE.Mesh(rbox(2.36, 0.65, 2.36, 0.15), mat("#ef4444", 0.45));
+      stripe.position.y = 8.65;
+      waterTower.add(stripe);
+
+      const cap = new THREE.Mesh(rbox(2.5, 0.75, 2.5, 0.22), mat("#38bdf8", 0.45));
+      cap.position.y = 10.25;
+      cap.castShadow = true;
+      waterTower.add(cap);
+
+      waterTower.position.set(-3.6, 0, -13.5);
+      scene.add(waterTower);
+
+      // Fluffy blocky clouds
+      const clouds = [];
+      for (let i = 0; i < 8; i++) {
+        const cg = new THREE.Group();
+        const b1 = new THREE.Mesh(rbox(3.4, 1.1, 1.8, 0.4), mat("#ffffff", 0.9));
+        const b2 = new THREE.Mesh(rbox(2.0, 1.3, 1.6, 0.4), mat("#ffffff", 0.9));
+        b2.position.set(0.4, 0.5, 0);
+        cg.add(b1, b2);
+        const cx = (rand() - 0.5) * 34;
+        const cy = 12.5 + rand() * 5;
+        const cz = -24 + rand() * 26;
+        cg.position.set(cx, cy, cz);
+        clouds.push({ g: cg, baseX: cx, speed: 0.25 + rand() * 0.25 });
+        scene.add(cg);
+      }
+
+      // Helper: dynamic face CanvasTexture for Roblox-style expressions
+      function createFaceTexture() {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext("2d");
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        let currentMood = "";
+
+        function draw(mood) {
+          if (mood === currentMood) return;
+          currentMood = mood;
+          ctx.fillStyle = "#fde0c2";
+          ctx.fillRect(0, 0, 256, 256);
+
+          ctx.fillStyle = "#111827";
+          ctx.strokeStyle = "#111827";
+          ctx.lineCap = "round";
+
+          if (mood === "windup") {
+            // Squinting eyes "> <"
+            ctx.lineWidth = 11;
+            ctx.beginPath(); ctx.moveTo(58, 92); ctx.lineTo(94, 108); ctx.lineTo(58, 124); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(198, 92); ctx.lineTo(162, 108); ctx.lineTo(198, 124); ctx.stroke();
+            // Wavy tense mouth
+            ctx.beginPath(); ctx.arc(128, 178, 18, 0, Math.PI, true); ctx.stroke();
+          } else if (mood === "sneeze") {
+            // Closed tight eyes + big open O mouth
+            ctx.lineWidth = 11;
+            ctx.beginPath(); ctx.moveTo(54, 110); ctx.lineTo(98, 110); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(158, 110); ctx.lineTo(202, 110); ctx.stroke();
+            ctx.fillStyle = "#991b1b";
+            ctx.beginPath(); ctx.ellipse(128, 176, 26, 32, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#f87171";
+            ctx.beginPath(); ctx.ellipse(128, 190, 14, 12, 0, 0, Math.PI * 2); ctx.fill();
+          } else if (mood === "shocked") {
+            // Wide eyes + raised brows + small O mouth
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(78, 108, 22, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(178, 108, 22, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#111827";
+            ctx.beginPath(); ctx.arc(78, 110, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(178, 110, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.lineWidth = 9;
+            ctx.beginPath(); ctx.arc(78, 72, 22, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+            ctx.beginPath(); ctx.arc(178, 72, 22, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(128, 176, 16, 22, 0, 0, Math.PI * 2); ctx.fill();
+          } else if (mood === "happy") {
+            // Big smiling eyes + rosy cheeks + wide grin
+            ctx.fillStyle = "#fda4af";
+            ctx.beginPath(); ctx.arc(52, 144, 16, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(204, 144, 16, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#111827";
+            ctx.beginPath(); ctx.ellipse(78, 108, 14, 19, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(178, 108, 14, 19, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(83, 101, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(183, 101, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.arc(128, 152, 42, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          } else {
+            // Normal cute Roblox face
+            ctx.fillStyle = "#111827";
+            ctx.beginPath(); ctx.ellipse(78, 108, 13, 18, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(178, 108, 13, 18, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(82, 101, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(182, 101, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.lineWidth = 9;
+            ctx.beginPath(); ctx.arc(128, 154, 30, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+          }
+          tex.needsUpdate = true;
+        }
+        draw("normal");
+        return { tex, draw };
+      }
+
+      // Build Roblox-proportioned character with 2-segment jointed arms + thumb + hoodie + sneakers
+      function createBlockyChar({ hoodie = "#ef4444", pants = "#1e293b", hair = "#3b2314", mask = false }) {
+        const root = new THREE.Group();
+        const scaleWrap = new THREE.Group();
+        root.add(scaleWrap);
+
+        // Contact shadow
+        const shadow = new THREE.Mesh(
+          new THREE.CircleGeometry(0.68, 24),
+          new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.22 })
+        );
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.08;
+        root.add(shadow);
+
+        const skinMat = mat("#fde0c2", 0.65);
+        const hoodieMat = mat(hoodie, 0.72);
+        const pantsMat = mat(pants, 0.75);
+        const shoeMat = mat("#ffffff", 0.5);
+        const soleMat = mat("#f2c200", 0.5);
+        const hairMat = mat(hair, 0.8);
+
+        // Legs (y from 0 to 1.05)
+        function makeLeg(side) {
+          const hip = new THREE.Group();
+          hip.position.set(side * 0.24, 1.05, 0);
+          const legMesh = new THREE.Mesh(rbox(0.42, 0.85, 0.44, 0.08), pantsMat);
+          legMesh.position.y = -0.45;
+          legMesh.castShadow = true;
+          hip.add(legMesh);
+
+          const shoe = new THREE.Mesh(rbox(0.46, 0.22, 0.62, 0.07), shoeMat);
+          shoe.position.set(0, -0.94, 0.08);
+          shoe.castShadow = true;
+          hip.add(shoe);
+
+          const sole = new THREE.Mesh(rbox(0.48, 0.08, 0.64, 0.03), soleMat);
+          sole.position.set(0, -1.01, 0.08);
+          hip.add(sole);
+          return hip;
+        }
+        const legL = makeLeg(-1);
+        const legR = makeLeg(1);
+        scaleWrap.add(legL, legR);
+
+        // Upper body group (pivots at hips y = 1.05 for lean/sneeze)
+        const upper = new THREE.Group();
+        upper.position.y = 1.05;
+        scaleWrap.add(upper);
+
+        // Oversized boxy hoodie torso
+        const torso = new THREE.Mesh(rbox(1.02, 1.15, 0.62, 0.14), hoodieMat);
+        torso.position.y = 0.58;
+        torso.castShadow = true;
+        upper.add(torso);
+
+        // Hoodie pocket & hood collar
+        const pocket = new THREE.Mesh(rbox(0.68, 0.34, 0.08, 0.05), hoodieMat);
+        pocket.position.set(0, 0.26, 0.32);
+        upper.add(pocket);
+
+        const collar = new THREE.Mesh(rbox(0.84, 0.22, 0.72, 0.08), hoodieMat);
+        collar.position.set(0, 1.14, -0.05);
+        upper.add(collar);
+
+        // 2-segment jointed arms (shoulder -> upperArm -> elbow -> forearm -> hand + thumb)
+        function makeArm(side) {
+          const shoulder = new THREE.Group();
+          shoulder.position.set(side * 0.68, 1.04, 0);
+
+          const upperArm = new THREE.Mesh(rbox(0.36, 0.52, 0.36, 0.08), hoodieMat);
+          upperArm.position.y = -0.22;
+          upperArm.castShadow = true;
+          shoulder.add(upperArm);
+
+          const elbow = new THREE.Group();
+          elbow.position.y = -0.46;
+          shoulder.add(elbow);
+
+          const forearm = new THREE.Mesh(rbox(0.34, 0.44, 0.34, 0.08), hoodieMat);
+          forearm.position.y = -0.2;
+          forearm.castShadow = true;
+          elbow.add(forearm);
+
+          const hand = new THREE.Group();
+          hand.position.y = -0.44;
+          elbow.add(hand);
+
+          const palm = new THREE.Mesh(rbox(0.28, 0.26, 0.28, 0.08), skinMat);
+          palm.castShadow = true;
+          hand.add(palm);
+
+          const thumb = new THREE.Mesh(rbox(0.11, 0.14, 0.11, 0.04), skinMat);
+          thumb.position.set(-side * 0.14, 0.02, 0.1);
+          hand.add(thumb);
+
+          return { shoulder, elbow, hand };
+        }
+        const armL = makeArm(-1);
+        const armR = makeArm(1);
+        upper.add(armL.shoulder, armR.shoulder);
+
+        // Head + expressive front face + hair
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.24, 0);
+        upper.add(headGroup);
+
+        const faceObj = createFaceTexture();
+        const headMats = [
+          skinMat,
+          skinMat,
+          skinMat,
+          skinMat,
+          new THREE.MeshStandardMaterial({ map: faceObj.tex, roughness: 0.55 }),
+          skinMat,
+        ];
+        const headMesh = new THREE.Mesh(rbox(0.84, 0.82, 0.8, 0.2), headMats);
+        headMesh.position.y = 0.42;
+        headMesh.castShadow = true;
+        headGroup.add(headMesh);
+
+        // Hair cap + bangs
+        const hairTop = new THREE.Mesh(rbox(0.9, 0.26, 0.86, 0.1), hairMat);
+        hairTop.position.set(0, 0.78, -0.02);
+        hairTop.castShadow = true;
+        headGroup.add(hairTop);
+
+        const hairBack = new THREE.Mesh(rbox(0.88, 0.52, 0.2, 0.08), hairMat);
+        hairBack.position.set(0, 0.54, -0.36);
+        headGroup.add(hairBack);
+
+        const bangs = new THREE.Mesh(rbox(0.76, 0.18, 0.16, 0.06), hairMat);
+        bangs.position.set(0.06, 0.72, 0.38);
+        headGroup.add(bangs);
+
+        if (mask) {
+          const faceMask = new THREE.Mesh(rbox(0.74, 0.34, 0.12, 0.06), mat("#67e8f9", 0.5));
+          faceMask.position.set(0, 0.25, 0.41);
+          headGroup.add(faceMask);
+        }
+
+        return {
+          root,
+          scaleWrap,
+          upper,
+          headGroup,
+          legL,
+          legR,
+          armL,
+          armR,
+          shadow,
+          setMood: faceObj.draw,
+        };
+      }
+
+      // Hero: Leo (coral red hoodie)
+      const leo = createBlockyChar({ hoodie: "#ef4444", pants: "#1e293b", hair: "#291810" });
+      leo.root.position.set(0, 0, 2);
+      scene.add(leo.root);
+
+      // Sponge prop attached to Leo's right hand (visible during airplane cleaning)
+      const sponge = new THREE.Mesh(rbox(0.55, 0.28, 0.4, 0.07), mat("#facc15", 0.8));
+      sponge.position.set(0, -0.15, 0.12);
+      sponge.visible = false;
+      leo.armR.hand.add(sponge);
+
+      // 3 Masked Townsfolk for Shot 2
+      const npcs = [
+        { char: createBlockyChar({ hoodie: "#34d399", pants: "#334155", hair: "#1e1b4b", mask: true }), x: -1.1, z: -2.0, phase: 0 },
+        { char: createBlockyChar({ hoodie: "#a78bfa", pants: "#1e293b", hair: "#78350f", mask: true }), x: 0.2, z: -2.8, phase: 1.7 },
+        { char: createBlockyChar({ hoodie: "#38bdf8", pants: "#334155", hair: "#451a03", mask: true }), x: 1.35, z: -2.3, phase: 3.1 },
+      ];
+      for (const n of npcs) {
+        n.char.root.position.set(n.x, 0, n.z);
+        scene.add(n.char.root);
+      }
+
+      // Spice Rack + Giant Pepper Shaker + Table (visible around Shot 3-4)
+      const spiceSet = new THREE.Group();
+      const tableTop = new THREE.Mesh(rbox(2.1, 0.14, 1.3, 0.05), mat("#d97706", 0.6));
+      tableTop.position.set(1.7, 1.1, 2.2);
+      tableTop.castShadow = true;
+      spiceSet.add(tableTop);
+      for (const [lx, lz] of [[0.85, 1.7], [2.55, 1.7], [0.85, 2.7], [2.55, 2.7]]) {
+        const tl = new THREE.Mesh(rbox(0.14, 1.1, 0.14, 0.03), mat("#92400e", 0.7));
+        tl.position.set(lx, 0.55, lz);
+        tl.castShadow = true;
+        spiceSet.add(tl);
+      }
+
+      const pepperGroup = new THREE.Group();
+      const pBody = new THREE.Mesh(rbox(0.48, 0.78, 0.48, 0.14), mat("#1e293b", 0.4));
+      pBody.castShadow = true;
+      const pLabel = new THREE.Mesh(rbox(0.5, 0.26, 0.5, 0.05), mat("#ef4444", 0.5));
+      pLabel.position.y = 0.02;
+      const pCap = new THREE.Mesh(rbox(0.4, 0.18, 0.4, 0.08), mat("#e2e8f0", 0.25));
+      pCap.position.y = 0.45;
+      pepperGroup.add(pBody, pLabel, pCap);
+      pepperGroup.position.set(1.45, 1.56, 2.25);
+      spiceSet.add(pepperGroup);
+
+      // Yellow spice jar
+      const sJar = new THREE.Mesh(rbox(0.36, 0.58, 0.36, 0.1), mat("#facc15", 0.45));
+      sJar.position.set(2.05, 1.46, 2.15);
+      sJar.castShadow = true;
+      spiceSet.add(sJar);
+
+      // Pepper dust particles
+      const pepperSpecs = [];
+      for (let i = 0; i < 16; i++) {
+        const sp = new THREE.Mesh(rbox(0.08, 0.08, 0.08, 0.02), mat("#111827", 0.8));
+        sp.visible = false;
+        spiceSet.add(sp);
+        pepperSpecs.push({ mesh: sp, ox: (rand() - 0.5) * 0.4, oy: rand(), oz: (rand() - 0.5) * 0.35, speed: 0.8 + rand() * 0.7 });
+      }
+      scene.add(spiceSet);
+
+      // Giant Threatening Pepper Shaker for Shot 2
+      const giantPepper = new THREE.Group();
+      const gpBody = new THREE.Mesh(rbox(1.1, 1.8, 1.1, 0.25), mat("#0f172a", 0.35));
+      const gpStripe = new THREE.Mesh(rbox(1.14, 0.52, 1.14, 0.08), mat("#ef4444", 0.4));
+      const gpCap = new THREE.Mesh(rbox(0.9, 0.38, 0.9, 0.14), mat("#f8fafc", 0.25));
+      gpCap.position.y = 1.05;
+      giantPepper.add(gpBody, gpStripe, gpCap);
+      giantPepper.position.set(0.2, 2.2, 2.4);
+      giantPepper.visible = false;
+      scene.add(giantPepper);
+
+      // Sneeze puff cubes
+      const puffs = [];
+      for (let i = 0; i < 12; i++) {
+        const p = new THREE.Mesh(rbox(0.45, 0.45, 0.45, 0.16), mat("#ffffff", 0.85));
+        p.visible = false;
+        scene.add(p);
+        puffs.push({ mesh: p, dx: (rand() - 0.5) * 1.6, dy: (rand() - 0.2) * 1.1, dz: 0.7 + rand() * 1.4 });
+      }
+
+      // Blocky Toy Airplane (high in sky near Giant Leo)
+      const plane = new THREE.Group();
+      const fuse = new THREE.Mesh(rbox(1.4, 1.25, 5.4, 0.35), mat("#ffffff", 0.35));
+      fuse.castShadow = true;
+      const pStripe = new THREE.Mesh(rbox(1.44, 0.28, 4.6, 0.06), mat("#ef4444", 0.4));
+      const wing = new THREE.Mesh(rbox(6.2, 0.24, 1.5, 0.08), mat("#e2e8f0", 0.4));
+      wing.position.set(0, -0.1, 0.2);
+      wing.castShadow = true;
+      const tailFin = new THREE.Mesh(rbox(0.24, 1.1, 0.9, 0.06), mat("#38bdf8", 0.4));
+      tailFin.position.set(0, 0.9, -2.1);
+      const tailWing = new THREE.Mesh(rbox(2.2, 0.2, 0.75, 0.05), mat("#e2e8f0", 0.4));
+      tailWing.position.set(0, 0.2, -2.2);
+      const cockpit = new THREE.Mesh(rbox(1.1, 0.5, 1.1, 0.15), mat("#0ea5e9", 0.2));
+      cockpit.position.set(0, 0.48, 1.7);
+      plane.add(fuse, pStripe, wing, tailFin, tailWing, cockpit);
+      plane.position.set(2.3, 12.2, 2.5);
+      plane.rotation.y = -0.35;
+      plane.visible = false;
+      scene.add(plane);
+
+      // Smooth math helpers
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const easeOutBack = (x) => {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+      };
+      const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+      const lerp = (a, b, t) => a + (b - a) * clamp01(t);
+
+      function renderSneezeAt(t, sTime) {
+        const dt = t - sTime;
+        if (dt < -0.22 || dt > 0.6) return null;
+        if (dt < 0) {
+          // Anticipation tilt back
+          const p = clamp01((dt + 0.22) / 0.22);
+          return { pitch: -0.28 * p, squashY: 1 - 0.1 * p, squashXZ: 1 + 0.06 * p, mood: "windup", puffDt: -1 };
+        }
+        // Snap forward + sneeze burst
+        const p = clamp01(dt / 0.35);
+        const snap = Math.sin(p * Math.PI);
+        return { pitch: 0.42 * snap, squashY: 1 + 0.16 * snap, squashXZ: 1 - 0.08 * snap, mood: "sneeze", puffDt: dt };
+      }
+
+      function renderAt(t) {
+        // Drift clouds deterministically
+        for (const c of clouds) {
+          c.g.position.x = c.baseX + Math.sin(t * 0.25 * c.speed) * 1.4;
+        }
+
+        // Reset defaults
+        spiceSet.visible = false;
+        giantPepper.visible = false;
+        plane.visible = false;
+        sponge.visible = false;
+        for (const p of puffs) p.mesh.visible = false;
+        for (const sp of pepperSpecs) sp.mesh.visible = false;
+        for (const n of npcs) n.char.root.visible = false;
+
+        leo.root.visible = true;
+        leo.root.position.set(0, 0, 2);
+        leo.root.rotation.set(0, 0, 0);
+        leo.upper.rotation.set(0, 0, 0);
+        leo.headGroup.rotation.set(0, 0, 0);
+        leo.legL.rotation.set(0, 0, 0);
+        leo.legR.rotation.set(0, 0, 0);
+        leo.armL.shoulder.rotation.set(0, 0, 0.12);
+        leo.armL.elbow.rotation.set(-0.2, 0, 0);
+        leo.armR.shoulder.rotation.set(0, 0, -0.12);
+        leo.armR.elbow.rotation.set(-0.2, 0, 0);
+
+        // Determine Leo height progression across the story
+        let leoScale = 1.0;
+        let squashY = 1.0;
+        let squashXZ = 1.0;
+        let mood = "normal";
+
+        // Micro sneeze #1 at t = 0.88s
+        if (t >= 0.88 && t < 7.8) {
+          leoScale = 1.0 + 0.14 * easeOutBack(clamp01((t - 0.88) / 0.24));
+        } else if (t >= 7.8 && t < 8.3) {
+          leoScale = lerp(1.14, 1.95, easeOutBack(clamp01((t - 7.8) / 0.22)));
+        } else if (t >= 8.3 && t < 8.82) {
+          leoScale = lerp(1.95, 2.95, easeOutBack(clamp01((t - 8.3) / 0.22)));
+        } else if (t >= 8.82 && t < 14.5) {
+          leoScale = lerp(2.95, 4.15, easeOutBack(clamp01((t - 8.82) / 0.28)));
+        } else if (t >= 13.75) {
+          // Loop back down smoothly right during camera sweep
+          leoScale = lerp(4.15, 1.0, easeOutCubic(clamp01((t - 13.75) / 1.35)));
+        }
+
+        // Check active sneeze animations
+        const sneezeTimes = [0.88, 7.80, 8.30, 8.82];
+        for (const st of sneezeTimes) {
+          const sr = renderSneezeAt(t, st);
+          if (sr) {
+            leo.upper.rotation.x = sr.pitch;
+            squashY = sr.squashY;
+            squashXZ = sr.squashXZ;
+            mood = sr.mood;
+            // Arm sneeze pose
+            leo.armL.shoulder.rotation.x = -0.8 + sr.pitch;
+            leo.armR.shoulder.rotation.x = -0.8 + sr.pitch;
+            leo.armL.elbow.rotation.x = -0.9;
+            leo.armR.elbow.rotation.x = -0.9;
+
+            if (sr.puffDt >= 0 && sr.puffDt < 0.45) {
+              const pp = sr.puffDt / 0.45;
+              const mouthY = 2.6 * leoScale;
+              for (const pf of puffs) {
+                pf.mesh.visible = true;
+                pf.mesh.position.set(
+                  leo.root.position.x + pf.dx * pp * leoScale,
+                  mouthY + pf.dy * pp * leoScale,
+                  leo.root.position.z + (0.6 + pf.dz * pp) * leoScale
+                );
+                const s = (1 - pp) * 0.85 * Math.min(leoScale, 2.2);
+                pf.mesh.scale.setScalar(Math.max(0.05, s));
+              }
+            }
+          }
+        }
+
+        // Idle subtle bounce & blink
+        const idleBreath = Math.sin(t * 4.2) * 0.025;
+        leo.scaleWrap.scale.set(leoScale * squashXZ, leoScale * (squashY + idleBreath), leoScale * squashXZ);
+        leo.shadow.scale.setScalar(leoScale * 1.1);
+
+        // Camera Shots & Scene Choreography
+        if (t < 2.65) {
+          // Shot 1: Medium street establishing shot of Leo with pastel houses & water tower behind
+          const p = clamp01(t / 2.65);
+          camera.position.set(lerp(0.8, 0.2, p), lerp(2.5, 2.7, p), lerp(10.8, 9.6, p));
+          camera.lookAt(0, 2.2 * leoScale, 0.5);
+          if (t > 1.35) mood = "shocked";
+          leo.setMood(mood);
+        } else if (t < 4.50) {
+          // Shot 2: Masked townsfolk marching away from bobbing giant pepper shaker
+          const lt = t - 2.65;
+          leo.root.visible = false;
+          giantPepper.visible = true;
+          giantPepper.scale.setScalar(0.65);
+          giantPepper.position.set(-1.3 + Math.sin(lt * 5) * 0.15, 3.6 + Math.sin(lt * 6) * 0.18, -1.8 - lt * 1.4);
+          giantPepper.rotation.z = Math.sin(lt * 7) * 0.2;
+
+          for (const n of npcs) {
+            n.char.root.visible = true;
+            n.char.root.position.z = n.z - lt * 1.6;
+            n.char.root.rotation.y = Math.PI;
+            const walk = Math.sin(lt * 10 + n.phase);
+            n.char.legL.rotation.x = walk * 0.55;
+            n.char.legR.rotation.x = -walk * 0.55;
+            n.char.armL.shoulder.rotation.x = -walk * 0.45;
+            n.char.armR.shoulder.rotation.x = walk * 0.45;
+            n.char.headGroup.rotation.y = Math.sin(lt * 5 + n.phase) * 0.35;
+            n.char.setMood("shocked");
+          }
+          camera.position.set(0.3, 2.3, 5.2 - lt * 1.5);
+          camera.lookAt(0.0, 1.8, -2.8 - lt * 1.5);
+        } else if (t < 7.65) {
+          // Shot 3: Leo next to spice rack at lunch (well framed!)
+          const lt = t - 4.50;
+          spiceSet.visible = true;
+          leo.root.position.set(-0.55, 0, 2.1);
+          leo.root.rotation.y = 0.22;
+          if (t >= 5.7) {
+            const pShake = Math.sin((t - 5.7) * 26);
+            pepperGroup.rotation.z = 0.65 + pShake * 0.15;
+            pepperGroup.position.y = 1.95 + Math.abs(pShake) * 0.1;
+            for (let i = 0; i < pepperSpecs.length; i++) {
+              const sp = pepperSpecs[i];
+              sp.mesh.visible = true;
+              const drop = ((t - 5.7) * sp.speed + i * 0.08) % 1.0;
+              sp.mesh.position.set(1.1 - drop * 1.1 + sp.ox, 2.0 - drop * 0.35, 2.25 + sp.oz);
+            }
+            mood = t > 6.9 ? "windup" : "shocked";
+          } else {
+            pepperGroup.rotation.z = 0;
+            pepperGroup.position.y = 1.56;
+          }
+          leo.setMood(mood);
+          camera.position.set(lerp(0.8, 0.5, lt / 3.15), 2.35, lerp(8.8, 7.6, lt / 3.15));
+          camera.lookAt(0.4, 2.05, 2.15);
+        } else if (t < 9.34) {
+          // Shot 4: "Achoo! Achoo! Achoo!" dynamic tracking of Leo's rising head & torso!
+          spiceSet.visible = true;
+          leo.root.position.set(-0.2, 0, 2.1);
+          leo.setMood(mood);
+          const headY = 2.15 * leoScale;
+          camera.position.set(0.7, Math.max(2.6, headY * 0.85), 7.2 + leoScale * 3.1);
+          camera.lookAt(0, headY * 0.88, 2.1);
+        } else if (t < 11.65) {
+          // Shot 5: Wide low-angle reveal showing Giant Leo towering next to the water tower!
+          const lt = t - 9.34;
+          leo.root.position.set(1.9, 0, -4.5);
+          leo.root.rotation.y = -0.22;
+          leo.setMood("happy");
+          leo.armR.shoulder.rotation.z = -2.45 + Math.sin(lt * 9) * 0.25;
+          leo.armR.elbow.rotation.z = -0.35 + Math.cos(lt * 9) * 0.2;
+          camera.position.set(2.4, lerp(3.2, 4.8, lt / 2.31), lerp(18.5, 20.5, lt / 2.31));
+          camera.lookAt(-1.1, 7.8, -8.0);
+        } else if (t < 13.75) {
+          // Shot 6: Giant Leo cleaning hovering airplane wings with sponge (clean framing!)
+          const lt = t - 11.65;
+          leo.root.position.set(-1.1, 0, 2.0);
+          leo.root.rotation.y = 0.24;
+          leo.setMood("happy");
+          plane.visible = true;
+          sponge.visible = true;
+          plane.position.set(2.3, 10.6 + Math.sin(lt * 4) * 0.14, 2.3);
+          leo.armR.shoulder.rotation.x = -1.35;
+          leo.armR.shoulder.rotation.z = -0.55 + Math.sin(lt * 13) * 0.32;
+          leo.armR.elbow.rotation.x = -0.35 + Math.cos(lt * 13) * 0.22;
+          camera.position.set(lerp(1.2, 2.4, lt / 2.1), 11.2, 15.6);
+          camera.lookAt(0.7, 10.6, 2.1);
+        } else {
+          // Shot 7: Smooth crane back to street level & opening pose for seamless loop
+          const lt = t - 13.75;
+          const p = easeOutCubic(clamp01(lt / 2.25));
+          leo.root.position.set(lerp(-0.8, 0, p), 0, 2.0);
+          leo.setMood("happy");
+          leo.armL.shoulder.rotation.z = 0.18 + Math.sin(lt * 5) * 0.08;
+          leo.armR.shoulder.rotation.z = -0.18 - Math.sin(lt * 5) * 0.08;
+          camera.position.set(lerp(1.8, 0.8, p), lerp(8.5, 2.5, p), lerp(15.0, 10.8, p));
+          camera.lookAt(0, lerp(5.5, 2.2, p), lerp(1.5, 0.5, p));
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // Register readiness & HyperFrames seek listener
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady["main"] = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        renderer.compile(scene, camera);
+        renderAt(0);
+      })();
+
+      window.addEventListener("hf-seek", (e) => {
+        renderAt(e.detail.time);
+      });
+
+      renderAt(0);
+    </script>
+  </body>
+</html>
