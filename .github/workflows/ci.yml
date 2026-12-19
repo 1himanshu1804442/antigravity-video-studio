@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  syntax-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Python syntax (py_compile)
+        run: |
+          python - <<'EOF'
+          import pathlib, py_compile, sys
+
+          py_files = sorted(p for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts)
+          print(f"Checking {len(py_files)} Python files...")
+          failed = False
+          for path in py_files:
+              try:
+                  py_compile.compile(str(path), doraise=True)
+              except py_compile.PyCompileError as exc:
+                  print(f"::error file={path}::{exc}", file=sys.stderr)
+                  failed = True
+          if failed:
+              sys.exit(1)
+          print("All Python files compiled cleanly.")
+          EOF
+
+      - name: Check JavaScript / MJS syntax (node --check)
+        run: |
+          node --input-type=module <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { spawnSync } from 'node:child_process';
+
+          function walk(dir) {
+            const entries = fs.readdirSync(dir, { withFileTypes: true });
+            const files = [];
+            for (const entry of entries) {
+              if (entry.name === '.git' || entry.name === 'node_modules') continue;
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                files.push(...walk(full));
+              } else if (/\.(js|mjs|cjs)$/.test(entry.name)) {
+                files.push(full);
+              }
+            }
+            return files;
+          }
+
+          const files = walk('.').sort();
+          console.log(`Checking ${files.length} JS/MJS/CJS files...`);
+          let failed = false;
+          for (const file of files) {
+            const res = spawnSync(process.execPath, ['--check', file], { stdio: 'pipe', encoding: 'utf8' });
+            if (res.status !== 0) {
+              console.error(`FAIL: ${file}\n${res.stderr}`);
+              failed = true;
+            }
+          }
+          if (failed) process.exit(1);
+          console.log('All JS/MJS/CJS files passed syntax checks.');
+          EOF
+
+      - name: Validate JSON files
+        run: |
+          python - <<'EOF'
+          import json, pathlib, sys
+
+          json_files = sorted(p for p in pathlib.Path('.').rglob('*.json') if '.git' not in p.parts)
+          print(f"Validating {len(json_files)} JSON files...")
+          failed = False
+          for path in json_files:
+              try:
+                  json.loads(path.read_text(encoding='utf-8'))
+              except Exception as exc:
+                  print(f"::error file={path}::{exc}", file=sys.stderr)
+                  failed = True
+          if failed:
+              sys.exit(1)
+          print("All JSON files are valid.")
+          EOF
+
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path . -Recurse -Filter "*.ps1" -File
+          Write-Host "Checking $($files.Count) PowerShell file(s)..."
+          $failed = $false
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              $failed = $true
+              Write-Host "::error file=$($file.FullName)::Syntax errors ($($errors.Count))"
+              foreach ($err in $errors) {
+                Write-Host "  Line $($err.Extent.StartLineNumber): $($err.Message)"
+              }
+            }
+          }
+          if ($failed) { exit 1 }
+          Write-Host "All PowerShell files parsed cleanly."

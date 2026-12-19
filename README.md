@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/1himanshu1804442/antigravity-video-studio/actions/workflows/ci.yml"><img src="https://github.com/1himanshu1804442/antigravity-video-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Google%20Antigravity-Ready-F2C200?style=for-the-badge&logo=google&logoColor=111318" alt="Google Antigravity">
   <img src="https://img.shields.io/badge/Engine-HyperFrames%200.10-22C55E?style=for-the-badge" alt="HyperFrames">
   <img src="https://img.shields.io/badge/3D%20Engine-Three.js-38BDF8?style=for-the-badge&logo=threedotjs&logoColor=white" alt="Three.js">
